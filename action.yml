@@ -1,0 +1,72 @@
+name: Launch on GPU Zero
+description: Launch a training run on GPU Zero from a workflow, at the workflow's commit.
+branding:
+  icon: play
+  color: blue
+
+inputs:
+  kind:
+    description: "`run`, or `fork` to start from another run's checkpoint."
+    default: run
+  script:
+    description: The Python file to run, by its path in the repository.
+    required: true
+  run:
+    description: For a fork, the run it starts from.
+  from-step:
+    description: For a fork, the checkpoint's step. The newest one when left out.
+  name:
+    description: The run's name. One is made up when left out.
+  gpu:
+    description: "The GPU, such as `H100`. The workspace's own list when left out."
+  gpus:
+    description: How many GPUs, 1 to 8.
+  params:
+    description: "The script's parameters, as a JSON object: `{\"lr\": 0.001}`."
+  secrets:
+    description: The names of the workspace's secrets the run is given, one per line. Never their values.
+  depends-on:
+    description: The Databank entries the run needs, one per line.
+  on-running:
+    description: "What to do when a run of this workflow is still going: `queue`, `cancel` or `skip`."
+    default: queue
+  workspace:
+    description: Which workspace, when the repository is connected to more than one.
+  project:
+    description: Which project, when the repository has more than one.
+  api-url:
+    description: The GPU Zero API.
+    default: https://api.gpuzero.dev
+
+outputs:
+  run:
+    description: The run launched, or the one still going when it was skipped.
+    value: ${{ steps.launch.outputs.run }}
+  state:
+    description: "`queued`, `waiting` for the run before it, or `skipped`."
+    value: ${{ steps.launch.outputs.state }}
+
+runs:
+  using: composite
+  steps:
+    - id: launch
+      shell: bash
+      # The inputs reach the script as variables and are never written into the
+      # command: a value may come from a branch's name or a commit's message,
+      # and written there it would be run.
+      env:
+        INPUT_KIND: ${{ inputs.kind }}
+        INPUT_SCRIPT: ${{ inputs.script }}
+        INPUT_RUN: ${{ inputs.run }}
+        INPUT_FROM_STEP: ${{ inputs.from-step }}
+        INPUT_NAME: ${{ inputs.name }}
+        INPUT_GPU: ${{ inputs.gpu }}
+        INPUT_GPUS: ${{ inputs.gpus }}
+        INPUT_PARAMS: ${{ inputs.params }}
+        INPUT_SECRETS: ${{ inputs.secrets }}
+        INPUT_DEPENDS_ON: ${{ inputs.depends-on }}
+        INPUT_ON_RUNNING: ${{ inputs.on-running }}
+        INPUT_WORKSPACE: ${{ inputs.workspace }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_API_URL: ${{ inputs.api-url }}
+      run: bash "$GITHUB_ACTION_PATH/launch.sh"
